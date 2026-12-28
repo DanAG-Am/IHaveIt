@@ -1,0 +1,10 @@
+.env
+.claude
+.env.local
+.env.*.local
+frontend/.next/
+frontend/node_modules/
+*.log
+.DS_Store
+agent.md
+I Have It spec.md
