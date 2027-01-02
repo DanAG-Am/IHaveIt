@@ -2,7 +2,7 @@
 
 I Have It is a personal wardrobe decision app for the HackTheFashion Global '26 Styling & Wardrobe track. It helps a shopper preview a new garment on themselves, compare it with sample wardrobe pieces, build wearable outfit combinations, and estimate cost per wear before buying.
 
-The app uses a responsive Next.js interface, a server-side Clothsy AI integration, an explicit upload and consent flow, a three-outfit planner, transparent decision logic, and optional preview ratings.
+The app uses a responsive Next.js interface, a server-side Clothsy AI integration, an explicit upload and consent flow, a personalized closet and outfit planner, transparent decision logic, and optional preview ratings.
 
 ## Features
 
@@ -11,10 +11,13 @@ The app uses a responsive Next.js interface, a server-side Clothsy AI integratio
 - Server-side Clothsy AI virtual try-on requests
 - Demo mode when no valid API key is configured
 - Honest loading, error, timeout, retry, and manual demo states
-- Three editable outfit combinations
-- Confirmable sample wardrobe ownership
-- Buy / Wait / Skip-style decision summary
-- Optional price and expected-wear cost-per-wear estimate
+- Personal style, occasion, color, and budget preferences
+- Editable closet with sample items or compact personal photos
+- Three occasion-aware outfit suggestions built from closet items
+- Possible duplicate warnings based on category and color labels
+- Buy / Wait / Skip decision reasons based on closet overlap, wearability, and budget
+- A cooling-off wait list with revisit dates
+- Actual cost per wear for closet items with a purchase price and wear count
 - Fit and color accuracy rating controls
 - Accessible keyboard controls and responsive phone/desktop layouts
 - Privacy copy clarifying that previews do not guarantee fit or accuracy
@@ -35,7 +38,6 @@ Open PowerShell in the project:
 # From the I Have It repository root
 cd frontend
 npm install
-npm install clothsy-ai
 npm run dev
 ```
 
@@ -75,13 +77,12 @@ Official Clothsy documentation:
 - Sync endpoint: https://clothsyai.fabricvton.com/docs/api/endpoints/create-try-on-sync
 - Errors and limits: https://clothsyai.fabricvton.com/docs/api/errors
 
-The backend in `lib/clothsy.ts` uses the official `clothsy-ai` SDK and follows the current API contract:
+The backend in `frontend/lib/clothsy.ts` uses the `clothsy-ai` SDK:
 
 1. Upload the person image as JPEG or PNG.
 2. Upload the garment image as JPEG or PNG.
-3. Start a synchronous try-on with an idempotency key.
-4. Poll only if Clothsy returns a pending response.
-5. Return the provider result URL and latency to the app.
+3. Start a synchronous try-on request.
+4. Return the provider result URL and latency to the app.
 
 Clothsy usage is 1 credit per completed try-on. Failed try-ons should be refunded according to Clothsy's documented behavior.
 
@@ -93,7 +94,7 @@ In demo mode:
 
 - The app shows a clearly labeled full-body sample fashion photo.
 - The selected garment appears as a separate reference card, not a simulated placement on the model.
-- The full upload, outfit, wardrobe, decision, and rating interface remains usable.
+- The upload, personalized closet, outfit, decision, wait-list, and rating flows remain usable.
 - The app never presents demo output as a real Clothsy result.
 - No live Clothsy credit is used.
 
@@ -101,16 +102,14 @@ If the key is invalid or the provider rejects a request, the app shows an error 
 
 ## Use the app
 
-1. Open the home screen and select **Plan an outfit**.
-2. Select **Use sample images** to load the included adult portrait and garment, or upload your own.
-3. Confirm the consent checkbox if loading samples.
-4. Optional: enter an item name, price, and expected wears.
-5. Confirm that the people in the photos are adults and have consented.
-6. Select **Create my try-on**.
-7. Review the try-on and three outfit combinations.
-8. Confirm which sample wardrobe pieces you own and mark looks wearable.
-9. Open the decision summary.
-10. Optional: enter fit and color ratings.
+1. Open **My closet** to set your style, budget, favorite/avoided colors, and occasions.
+2. Review the sample wardrobe, add personal closet items, and optionally record their price.
+3. Select **Plan an outfit**.
+4. Select **Use sample images** or upload your own person and garment photos.
+5. Confirm that every person in the photos is an adult and has consented.
+6. Enter the garment's name, category, color, price, and expected wears.
+7. Review the possible overlap hint, select an occasion, and mark the outfits you would wear.
+8. Review the personalized decision reason. Optionally add the item to your wait list or rate the preview.
 
 Try-ons are visual previews only. They do not establish garment fit, size, or accurate color.
 
@@ -128,14 +127,12 @@ For example:
 $60 / 20 wears = $3.00 per wear
 ```
 
-Price and expected wears are validated as positive values. Neither is invented or stored beyond the active browser session.
+The new-item estimate uses expected wears. In **My closet**, you can record actual wears and a purchase price to see a measured cost per wear.
 
 ## Quality and budget controls
 
 - The server enforces JPEG/PNG validation and a 4 MB limit per image.
-- Cache keys are based on a hash of the two image buffers.
-- Cache hits do not use another Clothsy credit.
-- The team budget is limited to 100 try-on calls.
+- The current try-on cache and 100-call counter are held in server-process memory. They can reset on restart and are not a global production budget guard.
 - The UI does not automatically retry provider failures in a loop.
 - Provider retries are disabled in the app; use the manual retry button once after correcting the photos or network issue.
 - Successful try-on latency is measured and returned to the browser.
@@ -143,15 +140,14 @@ Price and expected wears are validated as positive values. Neither is invented o
 
 ## Data and privacy
 
-- Uploaded photos stay in browser memory for the active session.
-- The app does not currently add photos to Supabase storage or persistent accounts.
+- Try-on photos stay in browser memory and are sent to Clothsy only when a live try-on is requested.
+- Profile, closet metadata, wait-list items, wear counts, and compressed closet thumbnails are saved in this browser's local storage; there are no accounts or cloud sync.
+- Closet photos are reduced to small JPEG thumbnails before saving locally. Clear the local profile from **My closet** to remove saved data.
 - The API route sends only the required image data and try-on title to Clothsy.
 - A real key must remain server-side.
 - Use only photos of adults who have consented.
 - Do not submit minors, nudity, or sensitive content.
 - Remove object URLs when files are replaced or the component unmounts.
-
-The Supabase migrations under `supabase/migrations/` describe the optional closet, cache, usage, ratings, and failure-log data model. Supabase credentials are not required for the current demo-first frontend.
 
 ## Production build
 
@@ -178,35 +174,38 @@ npm run lint   Run the configured Next.js lint task
 ## Project structure
 
 ```text
-app/
+frontend/app/
   layout.tsx              # Metadata and global stylesheet
   page.tsx                # Welcome, upload, progress, result, and decision flow
   api/tryon/route.ts      # Server-only image validation and try-on route
   api/ratings/route.ts    # Try-on rating validation and server session log
   api/status/route.ts     # Reports whether Clothsy is configured without exposing the key
 
-components/
+frontend/components/
   PrimaryButton.tsx       # Shared primary action
   UploadCard.tsx          # Image upload and consent
   TryOnProgress.tsx       # Loading and provider request state
   OutfitPlanner.tsx       # Wardrobe and three-outfit planner
+  ClosetDashboard.tsx     # Style profile, closet, wear tracking, and wait list
   DecisionCard.tsx        # Verdict, cost-per-wear, and ratings
 
-lib/
+frontend/lib/
   clothsy.ts              # Clothsy API upload and try-on client
   outfits.ts              # Sample wardrobe and outfit templates
+  personalization.ts      # Local profile, closet, duplicate, and outfit logic
   calculations.ts         # Cost-per-wear and versatility helpers
   validation.ts           # Image validation rules
 
-public/img/
+frontend/public/img/
   person.jpg              # Sample adult portrait
   person-full.jpg         # Full-body demo model
   garment.jpg             # Sample garment
+  wardrobe/               # 38 unique sample item images (8 photos and 30 garment illustrations)
 
-styles/globals.css        # App visual identity and component styling
-postcss.config.js         # Tailwind and Autoprefixer setup
-tailwind.config.js        # Design tokens and Tailwind content paths
-.env.example              # Server secret template
+frontend/styles/globals.css # App visual identity and component styling
+frontend/postcss.config.js  # Tailwind and Autoprefixer setup
+frontend/tailwind.config.js # Design tokens and Tailwind content paths
+frontend/.env.example     # Server secret template
 ```
 
 ## Troubleshooting

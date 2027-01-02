@@ -3,6 +3,13 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { validateImage } from "@/lib/validation";
 import { useApp } from "@/app/page";
+import {
+  CLOTHING_CATEGORIES,
+  COLOR_OPTIONS,
+  ClothingCategory,
+  categoryLabel,
+  findPotentialDuplicates,
+} from "@/lib/personalization";
 
 function ImageDropzone({
   label,
@@ -52,7 +59,7 @@ function ImageDropzone({
             alt={label}
             className="w-full h-full object-cover"
           />
-          <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center gap-3">
+          <div className="absolute inset-0 bg-black/40 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity flex items-center justify-center gap-3">
             <button
               type="button"
               onClick={() => inputRef.current?.click()}
@@ -128,6 +135,9 @@ export default function UploadCard() {
     itemName, setItemName,
     price, setPrice,
     expectedWears, setExpectedWears,
+    category, setCategory,
+    color, setColor,
+    wardrobe,
     setStep,
   } = useApp();
 
@@ -167,6 +177,7 @@ export default function UploadCard() {
     !garmentError &&
     !priceError &&
     !wearsError;
+  const possibleDuplicates = findPotentialDuplicates(category, color, wardrobe);
 
   const loadSampleImages = async () => {
     try {
@@ -194,6 +205,9 @@ export default function UploadCard() {
       setGarmentFile(garmentFile);
       setUserPreview(URL.createObjectURL(personFile));
       setGarmentPreview(URL.createObjectURL(garmentFile));
+      setCategory("top");
+      setColor("green");
+      if (!itemName.trim()) setItemName("Sample green tee");
       setUserError(null);
       setGarmentError(null);
       setConsent(true);
@@ -230,7 +244,7 @@ export default function UploadCard() {
 
   return (
     <div className="animate-slide-up max-w-3xl mx-auto">
-      <div className="mb-8">
+      <div className="mb-6">
         <h2 className="text-3xl font-serif font-bold text-ink mb-2">Upload your photos</h2>
         <p className="text-ink-muted">
           A photo of yourself and the garment you&apos;re considering. We&apos;ll generate a visual try-on.
@@ -238,11 +252,11 @@ export default function UploadCard() {
       </div>
 
       {/* Privacy note */}
-      <div className="bg-cobalt-light border border-cobalt/20 rounded-xl p-4 mb-8 flex gap-3">
+      <div className="bg-cobalt-light border border-cobalt/20 rounded-xl p-4 mb-6 flex flex-col gap-3 sm:flex-row sm:items-start">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" className="w-5 h-5 text-cobalt shrink-0 mt-0.5">
           <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" strokeLinecap="round" strokeLinejoin="round"/>
         </svg>
-        <p className="text-xs text-ink leading-relaxed">
+        <p className="min-w-0 flex-1 text-sm leading-relaxed text-ink">
           Use only a photo of an adult who has agreed to this try-on. Your images are sent to
           Clothsy AI to generate the preview. Images are not stored by the demo UI. The preview is for
           style inspiration and cannot verify fit or size.
@@ -255,7 +269,7 @@ export default function UploadCard() {
       <button
         type="button"
         onClick={loadSampleImages}
-        className="btn-secondary mb-8"
+        className="btn-secondary mb-6"
       >
         <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.5" className="h-4 w-4">
           <rect x="2.5" y="2.5" width="15" height="15" rx="3" />
@@ -288,9 +302,9 @@ export default function UploadCard() {
       </div>
 
       {/* Optional item details */}
-      <div className="card mb-6">
-        <h3 className="text-sm font-semibold text-ink mb-4">Item details <span className="font-normal text-ink-muted">(optional — for cost estimate)</span></h3>
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+      <div className="card mb-6 p-5 sm:p-6">
+        <h3 className="text-sm font-semibold text-ink mb-4">Item details <span className="font-normal text-ink-muted">(helps personalize your recommendation)</span></h3>
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
           <div className="sm:col-span-1">
             <label className="block text-xs font-medium text-ink-muted mb-1">Item name</label>
             <input
@@ -300,6 +314,32 @@ export default function UploadCard() {
               placeholder="e.g. Blue linen jacket"
               className="w-full border border-border rounded-lg px-3 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-cobalt focus:border-transparent"
             />
+          </div>
+          <div>
+            <label htmlFor="garment-category" className="block text-xs font-medium text-ink-muted mb-1">Category</label>
+            <select
+              id="garment-category"
+              value={category}
+              onChange={event => setCategory(event.target.value as ClothingCategory)}
+              className="w-full border border-border rounded-lg px-3 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-cobalt focus:border-transparent"
+            >
+              {CLOTHING_CATEGORIES.map(value => (
+                <option key={value} value={value}>{categoryLabel(value)}</option>
+              ))}
+            </select>
+          </div>
+          <div>
+            <label htmlFor="garment-color" className="block text-xs font-medium text-ink-muted mb-1">Main color</label>
+            <select
+              id="garment-color"
+              value={color}
+              onChange={event => setColor(event.target.value)}
+              className="w-full border border-border rounded-lg px-3 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-cobalt focus:border-transparent"
+            >
+              {COLOR_OPTIONS.map(value => (
+                <option key={value} value={value}>{value}</option>
+              ))}
+            </select>
           </div>
           <div>
             <label className="block text-xs font-medium text-ink-muted mb-1">Price ($)</label>
@@ -328,10 +368,18 @@ export default function UploadCard() {
             {wearsError && <p className="text-xs text-red-600 mt-1">Enter 1–1000 whole wears.</p>}
           </div>
         </div>
+        {possibleDuplicates.length > 0 && (
+          <div role="status" className="mt-4 rounded-xl border border-amber-300 bg-amber-50 p-3 text-xs text-amber-950">
+            <strong>Possible closet overlap:</strong>{" "}
+            {possibleDuplicates.map(item => item.name).join(", ")}{" "}
+            {possibleDuplicates.length === 1 ? "is" : "are"} also tagged as{" "}
+            {color} {categoryLabel(category)}. This is a category-and-color hint, not image recognition.
+          </div>
+        )}
       </div>
 
       {/* Consent */}
-      <label className="flex items-start gap-3 cursor-pointer mb-8 group">
+      <label className="flex items-start gap-3 cursor-pointer mb-6 group">
         <div className="relative mt-0.5 shrink-0">
           <input
             type="checkbox"

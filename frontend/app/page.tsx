@@ -1,15 +1,26 @@
 "use client";
 
-import React, { createContext, useContext, useState } from "react";
+import React, { createContext, useContext, useEffect, useState } from "react";
 import PrimaryButton from "@/components/PrimaryButton";
 import UploadCard from "@/components/UploadCard";
 import TryOnProgress from "@/components/TryOnProgress";
 import OutfitPlanner from "@/components/OutfitPlanner";
 import DecisionCard from "@/components/DecisionCard";
+import ClosetDashboard from "@/components/ClosetDashboard";
+import {
+  ClothingCategory,
+  ClosetEntry,
+  DEFAULT_PROFILE,
+  PERSONAL_DATA_VERSION,
+  PersonalProfile,
+  WaitlistEntry,
+  createInitialCloset,
+  parsePersonalData,
+} from "@/lib/personalization";
 
 // ── App-wide state shared across screens ──────────────────────────────────────
 
-export type AppStep = "welcome" | "upload" | "processing" | "result" | "decision" | "error";
+export type AppStep = "welcome" | "upload" | "processing" | "result" | "decision" | "error" | "closet";
 
 export type AppState = {
   step: AppStep;
@@ -36,6 +47,19 @@ export type AppState = {
   setTryOnLatencyMs: (ms: number | null) => void;
   tryOnId: string | null;
   setTryOnId: (id: string | null) => void;
+  profile: PersonalProfile;
+  setProfile: React.Dispatch<React.SetStateAction<PersonalProfile>>;
+  wardrobe: ClosetEntry[];
+  setWardrobe: React.Dispatch<React.SetStateAction<ClosetEntry[]>>;
+  waitlist: WaitlistEntry[];
+  setWaitlist: React.Dispatch<React.SetStateAction<WaitlistEntry[]>>;
+  category: ClothingCategory;
+  setCategory: (category: ClothingCategory) => void;
+  color: string;
+  setColor: (color: string) => void;
+  occasion: string;
+  setOccasion: (occasion: string) => void;
+  storageError: string | null;
 };
 
 export const AppContext = createContext<AppState>({} as AppState);
@@ -44,7 +68,7 @@ export const useApp = () => useContext(AppContext);
 // ── Welcome screen ─────────────────────────────────────────────────────────────
 
 function WelcomeScreen() {
-  const { setStep } = useApp();
+  const { setStep, wardrobe } = useApp();
 
   return (
     <div className="hero-grid animate-fade-in">
@@ -54,19 +78,26 @@ function WelcomeScreen() {
           Make your next piece <em>work harder.</em>
         </h1>
         <p className="hero-copy">
-          Preview a garment on yourself, build looks around your wardrobe, and decide before you buy.
+          Make a thoughtful choice with your style, budget, and the pieces you already own in mind.
         </p>
         <div className="hero-actions">
-          <PrimaryButton className="text-base px-7 py-4 shadow-lg" onClick={() => setStep("upload")}>
+          <PrimaryButton onClick={() => setStep("upload")}>
             Plan an outfit
             <svg viewBox="0 0 20 20" fill="currentColor" className="w-5 h-5">
               <path fillRule="evenodd" d="M3 10a.75.75 0 01.75-.75h10.638L10.23 5.29a.75.75 0 111.04-1.08l5.5 5.25a.75.75 0 010 1.08l-5.5 5.25a.75.75 0 11-1.04-1.08l4.158-3.96H3.75A.75.75 0 013 10z" clipRule="evenodd" />
             </svg>
           </PrimaryButton>
-          <span className="hero-note">
-            Adult consent required. Photos are processed only for this try-on.
-          </span>
+          <button
+            type="button"
+            className="btn-secondary"
+            onClick={() => setStep("closet")}
+          >
+            Personalize my closet
+          </button>
         </div>
+        <p className="hero-note mt-4">
+          Your style profile and closet stay in this browser. Adult consent is required for try-on photos.
+        </p>
       </div>
       <div className="hero-visual" aria-hidden="true">
         <div className="hero-orbit hero-orbit-one" />
@@ -103,7 +134,7 @@ function WelcomeScreen() {
         </div>
         <div className="hero-floating-card hero-floating-card-left">
           <span>✓</span>
-          <div><small>Wardrobe</small><strong>8 pieces</strong></div>
+          <div><small>Wardrobe</small><strong>{wardrobe.length} pieces</strong></div>
         </div>
         <div className="hero-floating-card hero-floating-card-right">
           <span>3</span>
@@ -162,7 +193,7 @@ function StepIndicator({ step }: { step: AppStep }) {
   const labels = ["Upload", "Processing", "Try-on", "Decision"];
   const current = steps.indexOf(step);
 
-  if (step === "welcome" || step === "error") return null;
+  if (step === "welcome" || step === "error" || step === "closet") return null;
 
   return (
     <nav aria-label="Progress" className="step-progress flex items-center justify-center gap-1 mb-10 mx-auto w-fit">
@@ -170,7 +201,7 @@ function StepIndicator({ step }: { step: AppStep }) {
         <React.Fragment key={s}>
           <div className="flex flex-col items-center gap-1">
             <div
-              className={`w-7 h-7 rounded-full flex items-center justify-center text-xs font-semibold transition-all duration-300 ${
+              className={`w-7 h-7 rounded-full flex items-center justify-center text-xs font-semibold transition-colors duration-200 ${
                 i < current
                   ? "bg-cobalt text-white"
                   : i === current
@@ -214,6 +245,47 @@ export default function Home() {
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [tryOnLatencyMs, setTryOnLatencyMs] = useState<number | null>(null);
   const [tryOnId, setTryOnId] = useState<string | null>(null);
+  const [profile, setProfile] = useState<PersonalProfile>(DEFAULT_PROFILE);
+  const [wardrobe, setWardrobe] = useState<ClosetEntry[]>(() => createInitialCloset());
+  const [waitlist, setWaitlist] = useState<WaitlistEntry[]>([]);
+  const [category, setCategory] = useState<ClothingCategory>("top");
+  const [color, setColor] = useState("black");
+  const [occasion, setOccasion] = useState("Everyday");
+  const [storageReady, setStorageReady] = useState(false);
+  const [storageError, setStorageError] = useState<string | null>(null);
+
+  useEffect(() => {
+    try {
+      const saved = window.localStorage.getItem("i-have-it-personal-data-v1");
+      const data = saved ? parsePersonalData(saved) : null;
+      if (data) {
+        setProfile(data.profile);
+        setWardrobe(data.wardrobe);
+        setWaitlist(data.waitlist);
+      }
+    } catch {
+      setStorageError("Browser storage is unavailable. Your changes may not persist after this visit.");
+    } finally {
+      setStorageReady(true);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!storageReady || storageError) return;
+    try {
+      window.localStorage.setItem(
+        "i-have-it-personal-data-v1",
+        JSON.stringify({
+          version: PERSONAL_DATA_VERSION,
+          profile,
+          wardrobe,
+          waitlist,
+        })
+      );
+    } catch {
+      setStorageError("Your browser could not save this data. Remove some saved closet photos or free up browser storage.");
+    }
+  }, [profile, wardrobe, waitlist, storageReady, storageError]);
 
   const ctx: AppState = {
     step, setStep,
@@ -228,6 +300,13 @@ export default function Home() {
     errorMessage, setErrorMessage,
     tryOnLatencyMs, setTryOnLatencyMs,
     tryOnId, setTryOnId,
+    profile, setProfile,
+    wardrobe, setWardrobe,
+    waitlist, setWaitlist,
+    category, setCategory,
+    color, setColor,
+    occasion, setOccasion,
+    storageError,
   };
 
   return (
@@ -251,11 +330,13 @@ export default function Home() {
                 I Have It
               </span>
             </button>
-            {step !== "welcome" && (
-              <span className="text-xs text-ink-muted hidden sm:block">
-                HackTheFashion Global &apos;26
-              </span>
-            )}
+            <button
+              type="button"
+              onClick={() => setStep(step === "closet" ? "welcome" : "closet")}
+              className="btn-secondary header-action"
+            >
+              {step === "closet" ? "Back to I Have It" : "My closet"}
+            </button>
           </div>
         </header>
 
@@ -268,6 +349,7 @@ export default function Home() {
           {step === "processing" && <TryOnProgress />}
           {step === "result" && <OutfitPlanner />}
           {step === "decision" && <DecisionCard />}
+          {step === "closet" && <ClosetDashboard />}
           {step === "error" && <ErrorScreen />}
         </main>
 

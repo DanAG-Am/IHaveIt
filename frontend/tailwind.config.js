@@ -8,14 +8,14 @@ module.exports = {
   theme: {
     extend: {
       colors: {
-        paper: "#f5f0e8",
-        ink: "#1a1612",
-        "ink-muted": "#6b6460",
-        cobalt: "#2347d6",
-        "cobalt-dark": "#1a35a8",
-        "cobalt-light": "#e8edff",
-        cream: "#faf7f2",
-        border: "#ddd8d0",
+        paper: "#f6f7f8",
+        ink: "#202936",
+        "ink-muted": "#687586",
+        cobalt: "#3158d4",
+        "cobalt-dark": "#2546b4",
+        "cobalt-light": "#edf2ff",
+        cream: "#ffffff",
+        border: "#e2e7ee",
         pink: "#ffc0cb",
       },
       fontFamily: {

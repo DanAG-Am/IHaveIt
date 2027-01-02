@@ -139,7 +139,7 @@ export default function TryOnProgress() {
       {/* Progress bar */}
       <div className="w-full bg-border rounded-full h-1.5 mb-8 overflow-hidden">
         <div
-          className="bg-cobalt h-1.5 rounded-full transition-all duration-1000"
+          className="bg-cobalt h-1.5 rounded-full transition-[width] duration-1000"
           style={{ width: `${progress}%` }}
         />
       </div>

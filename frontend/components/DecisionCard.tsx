@@ -4,36 +4,6 @@ import React, { useMemo, useState } from "react";
 import { useApp } from "@/app/page";
 import { calculateCostPerWear } from "@/lib/calculations";
 
-function RatingPicker({
-  label,
-  value,
-  onChange,
-}: {
-  label: string;
-  value: number;
-  onChange: (value: number) => void;
-}) {
-  return (
-    <fieldset className="rating-field">
-      <legend>{label}</legend>
-      <div className="rating-options" role="radiogroup" aria-label={label}>
-        {[1, 2, 3, 4, 5].map(rating => (
-          <button
-            type="button"
-            key={rating}
-            role="radio"
-            aria-checked={value === rating}
-            onClick={() => onChange(rating)}
-            className={value === rating ? "rating-choice active" : "rating-choice"}
-          >
-            {rating}
-          </button>
-        ))}
-      </div>
-    </fieldset>
-  );
-}
-
 export default function DecisionCard() {
   const {
     confirmedOutfits,
@@ -41,169 +11,181 @@ export default function DecisionCard() {
     expectedWears,
     itemName,
     isDemo,
-    tryOnLatencyMs,
-    tryOnId,
     setStep,
   } = useApp();
-  const [fitRating, setFitRating] = useState(0);
-  const [colorRating, setColorRating] = useState(0);
-  const [saved, setSaved] = useState(false);
+
+  const [decision, setDecision] = useState<"keep" | "save" | "skip" | null>(null);
+
+  const priceNum = parseFloat(price);
+  const wearsNum = parseInt(expectedWears, 10);
 
   const costPerWear = useMemo(() => {
-    const cost = Number(price);
-    const wears = Number(expectedWears);
-    return cost > 0 && wears > 0 ? calculateCostPerWear(cost, wears) : null;
-  }, [price, expectedWears]);
+    if (priceNum > 0 && wearsNum > 0) {
+      return calculateCostPerWear(priceNum, wearsNum);
+    }
+    return null;
+  }, [priceNum, wearsNum]);
 
   const verdict =
     confirmedOutfits >= 2 ? "Buy" : confirmedOutfits === 1 ? "Wait" : "Skip";
-  const verdictTone =
-    verdict === "Buy" ? "buy" : verdict === "Wait" ? "wait" : "skip";
 
-  const submitRating = async () => {
-    if (!fitRating || !colorRating) return;
-    try {
-      await fetch("/api/ratings", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          tryOnId,
-          fitRating,
-          colorRating,
-          latencyMs: tryOnLatencyMs,
-        }),
-      });
-    } finally {
-      setSaved(true);
-    }
-  };
+  const verdictColor =
+    verdict === "Buy"
+      ? "bg-green-50 border-green-200 text-green-800"
+      : verdict === "Wait"
+      ? "bg-amber-50 border-amber-200 text-amber-800"
+      : "bg-red-50 border-red-200 text-red-700";
+
+  const verdictReason =
+    verdict === "Buy"
+      ? `You found ${confirmedOutfits} wearable looks — this piece fits your wardrobe well.`
+      : verdict === "Wait"
+      ? "You found one look. Consider whether you need a complement piece first."
+      : "None of the looks felt right. This piece may not work with what you own.";
 
   return (
-    <div className="decision-page animate-slide-up">
-      <header className="decision-header">
-        <div>
-          <p className="eyebrow">Your decision</p>
-          <h1>{itemName || "This garment"}</h1>
-        </div>
-        {tryOnLatencyMs !== null && (
-          <div className="latency-pill">
-            <span>Try-on latency</span>
-            <strong>{Math.round(tryOnLatencyMs / 100) / 10}s</strong>
-          </div>
-        )}
-      </header>
+    <div className="animate-slide-up max-w-2xl mx-auto">
+      <div className="mb-8">
+        <h2 className="text-3xl font-serif font-bold text-ink mb-2">
+          {itemName ? `Should you buy ${itemName}?` : "Your decision"}
+        </h2>
+        <p className="text-ink-muted">
+          Based on the outfits you built and the details you provided.
+        </p>
+        {isDemo && <span className="tag-demo mt-2 inline-flex">Demo mode — sample data</span>}
+      </div>
 
-      <div className="decision-grid">
-        <section className={`decision-verdict ${verdictTone}`}>
-          <div className="decision-verdict-top">
-            <div className="decision-icon" aria-hidden="true">
-              {verdict === "Buy" ? (
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                  <path d="M20 6L9 17l-5-5" strokeLinecap="round" strokeLinejoin="round" />
-                </svg>
-              ) : verdict === "Wait" ? (
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                  <circle cx="12" cy="12" r="9" />
-                  <path d="M12 7v5l3 2" strokeLinecap="round" strokeLinejoin="round" />
-                </svg>
-              ) : (
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                  <circle cx="12" cy="12" r="9" />
-                  <path d="M9 9l6 6M15 9l-6 6" strokeLinecap="round" />
-                </svg>
-              )}
-            </div>
-            <p>Verdict</p>
-          </div>
-
+      {/* Verdict banner */}
+      <div className={`border rounded-2xl p-6 mb-6 ${verdictColor}`}>
+        <div className="flex items-center gap-4">
+          <div className="text-5xl font-serif font-black">{verdict}</div>
           <div>
-            <span className="verdict-label">{verdict}</span>
-            <p className="verdict-count">{confirmedOutfits} of 3 looks</p>
-            <p className="verdict-copy">
-              {verdict === "Buy"
-                ? "You marked enough outfits wearable to make this piece useful in your wardrobe."
-                : verdict === "Wait"
-                  ? "It may work, but you need at least one more outfit or complement before buying."
-                  : "No outfit was marked wearable. Consider whether this piece fills a real gap."}
-            </p>
+            <p className="font-semibold text-lg leading-snug">{verdictReason}</p>
           </div>
-        </section>
+        </div>
+      </div>
 
-        <section className="decision-cost">
-          <div className="metric-icon" aria-hidden="true">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
-              <circle cx="12" cy="12" r="9" />
-              <path d="M15 8.5c-.7-.6-1.7-.9-3-.9-1.7 0-3 1-3 2.2 0 3.5 6 1.7 6 5.2 0 1.2-1.2 2.2-3 2.2-1.4 0-2.6-.4-3.4-1.2M12 5.8v12.4" strokeLinecap="round" />
-            </svg>
-          </div>
-          <p className="metric-label">Cost per wear</p>
-          {costPerWear !== null ? (
+      {/* Stats grid */}
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-6">
+        {/* Versatility */}
+        <div className="card text-center">
+          <p className="text-xs font-semibold uppercase tracking-wider text-ink-muted mb-2">
+            Wardrobe versatility
+          </p>
+          <p className="text-4xl font-serif font-bold text-cobalt">
+            {confirmedOutfits}
+            <span className="text-xl text-ink-muted">/3</span>
+          </p>
+          <p className="text-xs text-ink-muted mt-1">
+            {confirmedOutfits === 1 ? "outfit" : "outfits"} you marked wearable
+          </p>
+        </div>
+
+        {/* Price */}
+        <div className="card text-center">
+          <p className="text-xs font-semibold uppercase tracking-wider text-ink-muted mb-2">
+            Item price
+          </p>
+          {priceNum > 0 ? (
             <>
-              <strong>${costPerWear.toFixed(2)}</strong>
-              <p>${Number(price).toFixed(2)} divided by {expectedWears} expected wears</p>
+              <p className="text-4xl font-serif font-bold text-ink">
+                ${priceNum.toFixed(0)}
+              </p>
+              <p className="text-xs text-ink-muted mt-1">as entered</p>
             </>
           ) : (
             <>
-              <strong>Not entered</strong>
-              <p>Add price and expected wears to compare cost per use.</p>
+              <p className="text-2xl font-serif font-bold text-ink-muted">—</p>
+              <p className="text-xs text-ink-muted mt-1">not provided</p>
             </>
           )}
-        </section>
+        </div>
 
-        <section className="decision-rating">
-          <div className="rating-heading">
-            <div>
-              <p className="metric-label">Preview feedback</p>
-              <h2>How accurate did it look?</h2>
-            </div>
-            {isDemo && <span className="tag-demo">Demo mode</span>}
-          </div>
-
-          <div className="rating-grid">
-            <RatingPicker label="Fit accuracy" value={fitRating} onChange={setFitRating} />
-            <RatingPicker label="Color accuracy" value={colorRating} onChange={setColorRating} />
-          </div>
-
-          <button
-            type="button"
-            className="btn-primary rating-save"
-            disabled={!fitRating || !colorRating || saved}
-            onClick={submitRating}
-          >
-            {saved ? (
-              <>
-                <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="2" className="h-4 w-4">
-                  <path d="M4 10l4 4 8-8" strokeLinecap="round" strokeLinejoin="round" />
-                </svg>
-                Rating saved
-              </>
-            ) : (
-              "Save rating"
-            )}
-          </button>
-
-          {isDemo && (
-            <p className="rating-note">
-              Demo previews are not scored as real Clothsy results.
-            </p>
+        {/* Cost per wear */}
+        <div className="card text-center">
+          <p className="text-xs font-semibold uppercase tracking-wider text-ink-muted mb-2">
+            Cost per wear
+          </p>
+          {costPerWear !== null ? (
+            <>
+              <p className="text-4xl font-serif font-bold text-ink">
+                ${costPerWear.toFixed(2)}
+              </p>
+              <p className="text-xs text-ink-muted mt-1">
+                ${priceNum.toFixed(2)} ÷ {wearsNum} wears
+              </p>
+            </>
+          ) : (
+            <>
+              <p className="text-2xl font-serif font-bold text-ink-muted">—</p>
+              <p className="text-xs text-ink-muted mt-1">enter price &amp; wears to calculate</p>
+            </>
           )}
-        </section>
+        </div>
       </div>
 
-      <div className="decision-actions">
-        <button type="button" className="btn-secondary" onClick={() => setStep("result")}>
-          <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.8" className="h-4 w-4">
-            <path d="M12.5 5L7.5 10l5 5M8 10h9" strokeLinecap="round" strokeLinejoin="round" />
-          </svg>
-          Keep exploring
-        </button>
-        <button type="button" className="btn-primary" onClick={() => setStep("upload")}>
-          Check another item
-          <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.8" className="h-4 w-4">
-            <path d="M7.5 5l5 5-5 5M12 10H3" strokeLinecap="round" strokeLinejoin="round" />
-          </svg>
-        </button>
+      {/* Decision buttons */}
+      <div className="card mb-6">
+        <p className="text-sm font-semibold text-ink mb-4">What do you want to do?</p>
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          {[
+            {
+              id: "keep" as const,
+              label: "Keep exploring",
+              sub: "Go back and refine outfits",
+              icon: (
+                <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.8" className="w-5 h-5">
+                  <path d="M15 10H5M10 5l-5 5 5 5" strokeLinecap="round" strokeLinejoin="round"/>
+                </svg>
+              ),
+            },
+            {
+              id: "save" as const,
+              label: "Save this idea",
+              sub: "Bookmark for later",
+              icon: (
+                <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.8" className="w-5 h-5">
+                  <path d="M5 3h10a1 1 0 011 1v13l-6-3-6 3V4a1 1 0 011-1z" strokeLinecap="round" strokeLinejoin="round"/>
+                </svg>
+              ),
+            },
+            {
+              id: "skip" as const,
+              label: "Not for me",
+              sub: "Start fresh with another item",
+              icon: (
+                <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.8" className="w-5 h-5">
+                  <path d="M6 6l8 8M14 6l-8 8" strokeLinecap="round"/>
+                </svg>
+              ),
+            },
+          ].map(opt => (
+            <button
+              key={opt.id}
+              onClick={() => {
+                setDecision(opt.id);
+                if (opt.id === "keep") setStep("result");
+                if (opt.id === "skip") setStep("welcome");
+              }}
+              className={`flex flex-col items-center gap-2 rounded-xl border p-4 text-center transition-all duration-200 ${
+                decision === opt.id
+                  ? "border-cobalt bg-cobalt-light text-cobalt"
+                  : "border-border bg-paper hover:border-cobalt hover:text-cobalt"
+              }`}
+            >
+              {opt.icon}
+              <span className="text-sm font-semibold">{opt.label}</span>
+              <span className="text-xs text-ink-muted">{opt.sub}</span>
+            </button>
+          ))}
+        </div>
       </div>
+
+      {/* Disclaimer */}
+      <p className="text-xs text-ink-muted text-center leading-relaxed">
+        Cost-per-wear is calculated from your own inputs and is not financial advice.
+        Try-on previews are visual style inspiration and do not confirm garment fit or size.
+      </p>
     </div>
   );
 }

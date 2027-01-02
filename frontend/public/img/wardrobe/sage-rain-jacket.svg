@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 420 520" role="img" aria-label="sage rain jacket">
+<defs>
+  <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#fbfcfd"/><stop offset="1" stop-color="#e9eef3"/></linearGradient>
+  <linearGradient id="fabric" x1="0" y1="0" x2="1" y2=".45"><stop stop-color="#91a58e"/><stop offset=".52" stop-color="#91a58e"/><stop offset="1" stop-color="#61765e"/></linearGradient>
+  <filter id="softShadow" x="-30%" y="-20%" width="160%" height="160%"><feDropShadow dx="0" dy="13" stdDeviation="11" flood-color="#273446" flood-opacity=".16"/></filter>
+</defs>
+<rect width="420" height="520" rx="24" fill="url(#bg)"/>
+<circle cx="332" cy="104" r="94" fill="#fff" opacity=".42"/>
+<path d="M0 433 Q210 403 420 433 V520 H0Z" fill="#e1e7ed" opacity=".42"/>
+<ellipse cx="210" cy="451" rx="116" ry="16" fill="#263445" opacity=".09"/>
+<g filter="url(#softShadow)"><path d="M155 128 L184 104 L210 122 L236 104 L265 128 L318 194 L288 220 L267 196 L264 399 H156 L153 196 L132 220 L102 194 Z" fill="url(#fabric)" stroke="#61765e" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/><path d="M178 121 Q210 67 242 121 L230 143 H190 Z" fill="#91a58e" stroke="#61765e" stroke-width="4"/><path d="M210 143 V390" fill="none" stroke="#61765e" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" opacity=".62"/><path d="M165 280 H197 V316 H165 Z M223 280 H255 V316 H223 Z" fill="none" stroke="#61765e" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" opacity=".62"/></g>
+</svg>
